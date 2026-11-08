@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import AddTodo from "./components/AddTodo";
 import TodoItem from "./components/TodoItem";
-import type { Filter, Todo, Priority, Subtask } from "./types";
+import type { Filter, Todo, Priority, Subtask, List } from "./types";
 import { apiFetch } from "./api";
 
 import {
@@ -22,13 +22,14 @@ import {
 
 const FILTERS: Filter[] = ["all", "active", "completed"];
 
-export default function TodoApp({ onLogout }: { onLogout: () => void }) {
+export default function ListView({ list, onBack, onLogout }: { list: List; 
+  onBack: () => void; onLogout: () => void }) {
   const [todos, setTodos] = useState<Todo[]>([]);
 
   useEffect(() => {
     async function loadTodos() {
       try {
-        const response = await apiFetch("/api/todos");
+        const response = await apiFetch(`/api/todos?listId=${list.id}`);
         if (!response.ok) {
           throw new Error("Failed to fetch todos");
         }
@@ -39,7 +40,7 @@ export default function TodoApp({ onLogout }: { onLogout: () => void }) {
       }
     }
     loadTodos();
-  }, []);
+  }, [list.id]);
 
   const [filter, setFilter] = useState<Filter>("all");
   const [sortOption, setSortOption] = useState<"none" | "high" | "low" | "dueDate">("none");
@@ -60,7 +61,8 @@ export default function TodoApp({ onLogout }: { onLogout: () => void }) {
         body: JSON.stringify({
           text,
           priority,
-          dueDate
+          dueDate,
+          listId: list.id,
         }),
       });
       
@@ -164,7 +166,9 @@ export default function TodoApp({ onLogout }: { onLogout: () => void }) {
 
 
   async function clearCompleted() {
-    const response = await apiFetch("/api/todos/completed", { method: "DELETE" });
+    const response = await apiFetch(`/api/todos/completed?listId=${list.id}`, {
+      method: "DELETE",
+    });
     if (response.ok) setTodos((prev) => prev.filter((t) => !t.done));
   }
 
@@ -203,10 +207,15 @@ export default function TodoApp({ onLogout }: { onLogout: () => void }) {
   );
   const remaining = todos.filter((t) => !t.done).length;
 
-  return (
+    return (
     <main className="mx-auto mt-12 max-w-3xl px-4">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Todo List</h1>
+        <div className="flex items-center gap-3">
+          <button onClick={onBack} className="text-sm text-blue-600 hover:text-blue-800">
+            ← Lists
+          </button>
+          <h1 className="text-3xl font-bold">{list.name}</h1>
+        </div>
         <button onClick={onLogout} className="text-sm text-gray-500 hover:text-gray-800">
           Log out
         </button>

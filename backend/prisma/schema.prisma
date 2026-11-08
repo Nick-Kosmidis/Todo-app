@@ -18,6 +18,18 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now())
   todos        Todo[]
+  lists        List[]
+}
+
+model List {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  todos     Todo[]
+
+  @@index([userId])
 }
 
 model Todo {
@@ -31,6 +43,8 @@ model Todo {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   subtasks  Subtask[]
+  listId    String?
+  list      List?     @relation(fields: [listId], references: [id], onDelete: Cascade)
 }
 
 model Subtask{

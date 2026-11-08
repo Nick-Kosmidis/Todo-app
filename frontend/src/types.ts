@@ -1,3 +1,9 @@
+export interface List {
+  id: string;
+  name: string;
+  _count?: { todos: number };
+}
+
 export interface Subtask {
   id: string;
   text: string;
@@ -6,6 +12,7 @@ export interface Subtask {
 
 export type Todo = {
   id: string;
+  listId: string;
   text: string;
   done: boolean;
   createdAt: number;

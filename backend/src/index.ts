@@ -92,9 +92,12 @@
   app.get("/api/todos", requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = req.userId!;
+      const listId = String(req.query.listId ?? "");
+      if (!listId) return res.status(400).json({ error: "listId is required" });
+
       const todos = await prisma.todo.findMany({
-        where: { userId },
-        include: {subtasks: {orderBy: [{ createdAt: "asc" }]}},
+        where: { userId, listId },
+        include: { subtasks: { orderBy: [{ createdAt: "asc" }] } },
         orderBy: [{ createdAt: "desc" }],
       });
       res.json(todos);
@@ -106,8 +109,13 @@
 
   app.post("/api/todos", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const { text, priority, dueDate } = req.body;
+      const userId = req.userId!;
+      const { text, priority, dueDate, listId } = req.body;
       if (!text) return res.status(400).json({ error: "Text is required" });
+      if (typeof listId !== "string") return res.status(400).json({ error: "listId is required" });
+
+      const list = await prisma.list.findFirst({ where: { id: listId, userId } });
+      if (!list) return res.status(404).json({ error: "List not found" });
 
       const newTodo = await prisma.todo.create({
         include: { subtasks: true },
@@ -115,7 +123,8 @@
           text,
           priority: priority || null,
           dueDate: dueDate ? new Date(dueDate) : null,
-          userId: req.userId!,
+          userId,
+          listId,
         },
       });
       res.status(201).json(newTodo);
@@ -186,11 +195,13 @@
   });
 
 
-  // "completed" stays ABOVE ":id"
   app.delete("/api/todos/completed", requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = req.userId!;
-      await prisma.todo.deleteMany({ where: { userId, done: true } });
+      const listId = String(req.query.listId ?? "");
+      if (!listId) return res.status(400).json({ error: "listId is required" });
+
+      await prisma.todo.deleteMany({ where: { userId, listId, done: true } });
       res.status(204).end();
     } catch (error) {
       console.error("Error deleting completed todos:", error);
@@ -232,6 +243,52 @@
     } catch (error) {
       console.error("Error updating todo:", error);
       res.status(500).json({ error: "Failed to update todo" });
+    }
+  });
+
+  app.get("/api/lists", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.userId!;
+      const  lists = await prisma.list.findMany({
+        where: { userId },
+        include: { _count: { select: { todos: true } } },
+        orderBy: [{ createdAt: "asc" }],
+      });
+      res.json(lists);
+    } catch (error) {
+      console.error("Error fetching lists:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/lists", requireAuth, async (req: AuthRequest, res) => {
+    try{
+      const userId = req.userId!;
+      const {name} = req.body;
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({ error: "Name is required" });
+      }
+      const newList = await prisma.list.create({
+        data: { name: name.trim(), userId },
+        include: { _count: { select: { todos: true } } },
+      });
+      res.status(201).json(newList);
+    }
+    catch (error) {
+      console.error("Error creating list:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/lists/:id", requireAuth, async (req: AuthRequest, res) => {
+    try{
+      const userId = req.userId!;
+      const id = String(req.params.id);
+      await prisma.list.deleteMany({ where: { id, userId } });
+      res.status(204).end();
+    }catch (error) {
+      console.error("Error deleting list:", error);
+      res.status(500).json({ error: "Internal server error" });
     }
   });
 
