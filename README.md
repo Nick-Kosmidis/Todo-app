@@ -1,6 +1,6 @@
 # Todo App
 
-A full-stack todo application where each user can sign up, log in, and organise their tasks into **lists** (for example *University* or *Work*). Tasks support priorities, due dates, subtasks, filtering, sorting and drag-and-drop ordering. All data is stored per user in a PostgreSQL database.
+A full-stack todo application where each user can sign up, log in, and organise their tasks into **lists** (for example *University* or *Work*). Tasks support priorities, due dates, subtasks, filtering, sorting, and drag-and-drop ordering. All data is stored securely per user in a PostgreSQL database.
 
 **Live demo:** https://todo-app-xi-orcin.vercel.app
 
@@ -13,6 +13,8 @@ A full-stack todo application where each user can sign up, log in, and organise 
 - [Project structure](#project-structure)
 - [Data model](#data-model)
 - [API reference](#api-reference)
+- [Technical highlights & challenges](#technical-highlights--challenges)
+- [AI collaboration](#ai-collaboration)
 - [Getting started (local development)](#getting-started-local-development)
 - [Environment variables](#environment-variables)
 - [Deployment](#deployment)
@@ -25,41 +27,38 @@ A full-stack todo application where each user can sign up, log in, and organise 
 
 ### Accounts and authentication
 - **Sign up** with an email and a password (minimum 8 characters).
-- **Log in** with email and password. Wrong email and wrong password produce the same error message, so the app does not reveal which emails are registered.
+- **Log in** with email and password. Wrong email and wrong password produce the same error message, preventing email enumeration.
 - Passwords are **hashed with bcrypt** and never stored in plain text.
 - Authentication uses a **JWT** valid for **7 days**. The user stays logged in after closing the browser until the token expires or they log out.
 - If a token expires or becomes invalid, the app logs the user out automatically.
-- Every user only sees and modifies **their own** lists, todos and subtasks. Ownership is checked on the server for every request.
+- Every user only sees and modifies **their own** lists, todos, and subtasks. Ownership is checked on the server for every request.
 
 ### Lists (projects)
-- A home screen shows **all of the user's lists**, with the number of todos in each.
+- A home screen shows **all of the user's lists**, with the live count of todos in each.
 - **Create** a list by typing a name (for example *University*, *Work*, *Personal*).
-- **Open** a list to see and manage its todos, and use the **back button** to return to all lists.
-- **Delete** a list. A confirmation asks first, because deleting a list also deletes all of its todos and subtasks.
+- **Open** a list to see and manage its todos, using the back button to return to the overview.
+- **Delete** a list with a confirmation safeguard, which cascades to delete all associated todos and subtasks.
 
 ### Todos
 - **Add** a todo to the current list, optionally with a priority and a due date.
 - **Mark as done** or undone with a checkbox.
-- **Edit the text** by double-clicking it. Press `Enter` to save or `Escape` to cancel.
-- **Edit details** (priority and due date) with the *Edit details* button. Priority and due date can also be cleared.
-- **Delete** a single todo.
-- **Clear completed** removes all completed todos of the current list only.
-- A counter shows how many items are left.
+- **Edit the text** by double-clicking it (`Enter` to save, `Escape` to cancel).
+- **Edit details** (priority and due date) with the edit action. Priority and due date can also be cleared.
+- **Delete** a single todo or clear all completed todos for the active list.
+- Dynamic counter tracking remaining items.
 
 ### Priorities and due dates
-- Three priority levels: **low**, **medium** and **high**, shown as colour-coded badges (green, yellow, red).
-- A due date can be set for each todo.
-- Todos that are **past their due date and not completed** are highlighted and get an **Overdue** badge.
+- Three priority levels: **low**, **medium**, and **high**, rendered as colour-coded badges.
+- Due dates assigned per todo with automatic highlighting for overdue, incomplete tasks.
 
 ### Subtasks
-- Each todo can have any number of **subtasks**.
-- Add a subtask with the input under the todo, tick it off, or delete it.
-- Subtasks are saved in the database and deleted automatically when their parent todo (or list) is deleted.
+- Each todo supports an arbitrary number of **subtasks**.
+- Inline subtask input, tick-off functionality, and deletion. Cascades automatically upon parent deletion.
 
-### Filtering, sorting and ordering
-- **Filters:** all, active, or completed.
-- **Sorting:** none, priority (high to low), priority (low to high), or due date.
-- **Drag and drop:** reorder todos with the drag handle (⋮⋮). Dragging works with the mouse and the keyboard, and is disabled while a sort option is active. *(The new order is currently kept in the browser only, see [limitations](#known-limitations-and-roadmap).)*
+### Filtering, sorting, and ordering
+- **Filters:** All, active, or completed.
+- **Sorting:** None, priority (high to low), priority (low to high), or due date.
+- **Drag and drop:** Reorder todos using mouse or keyboard controls via `@dnd-kit`. Dragging temporarily disables while custom sorting options are active.
 
 ---
 
@@ -73,7 +72,7 @@ A full-stack todo application where each user can sign up, log in, and organise 
 | Authentication | JSON Web Tokens (`jsonwebtoken`), `bcryptjs` |
 | ORM | Prisma 7 with the `@prisma/adapter-pg` driver adapter |
 | Database | PostgreSQL hosted on [Neon](https://neon.tech) |
-| Hosting | Vercel (frontend and backend as two separate projects) |
+| Hosting | Vercel (frontend and backend deployed as two separate projects) |
 
 ---
 
@@ -124,7 +123,7 @@ User ──< List ──< Todo ──< Subtask
 | **Todo** | `id`, `text`, `done`, `priority`, `dueDate`, `position`, `createdAt`, `userId`, `listId` |
 | **Subtask** | `id`, `text`, `done`, `createdAt`, `todoId` |
 
-All relations use `onDelete: Cascade`: deleting a user removes their lists and todos, deleting a list removes its todos, and deleting a todo removes its subtasks.
+All relations use `onDelete: Cascade` to maintain data integrity.
 
 ---
 
@@ -166,20 +165,37 @@ All routes except `/health` and `/api/auth/*` require the header `Authorization:
 | PATCH | `/api/subtasks/:id` | Update `text` and/or `done` |
 | DELETE | `/api/subtasks/:id` | Delete a subtask |
 
-Typical error responses: `400` (invalid input), `401` (missing or invalid token), `404` (not found or not yours), `409` (email already registered), `500` (server error).
+---
+
+## Technical highlights & challenges
+
+- **Serverless PostgreSQL & Prisma 7:** Configured Prisma 7 with `@prisma/adapter-pg` to ensure proper connection pooling and seamless compatibility with Neon's serverless environment hosted on Vercel.
+- **Client-Side vs. Server-Side Sort/Filter State:** Managed complex UI state interactions between `@dnd-kit` drag-and-drop ordering states and relational data filters, implementing fallback rules when sorting options are active.
+- **Strict User Data Isolation:** Implemented server-side ownership validation across all relational lookups so that users can only access their own records.
+
+---
+
+## AI collaboration
+
+This project was built with the assistance of AI (acting as a pair programming copilot) to accelerate development across several areas:
+
+- **Architecture & Schema Sparring:** Discussing database relationships (`User`, `List`, `Todo`, `Subtask`), cascade deletion patterns, and Prisma configuration adjustments.
+- **Boilerplate & State Logic:** Speeding up the boilerplate setup for complex UI interactions, such as integrating `@dnd-kit` sensors and multi-field sorting states in React.
+- **Debugging & Edge Cases:** Helping troubleshoot asynchronous Express endpoints, TypeScript typing nuances, and Prisma adapter setups.
+- **Documentation:** Assisting in structuring and drafting clear README guides and API mapping tables.
 
 ---
 
 ## Getting started (local development)
 
 ### Prerequisites
-- Node.js (a recent LTS version)
-- A PostgreSQL database. A free [Neon](https://neon.tech) project works well.
+- Node.js (recent LTS version)
+- A PostgreSQL database (e.g., a free [Neon](https://neon.tech) project)
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Nick-Kosmidis/Todo-app.git
+git clone [https://github.com/Nick-Kosmidis/Todo-app.git](https://github.com/Nick-Kosmidis/Todo-app.git)
 cd Todo-app
 ```
 
@@ -306,19 +322,4 @@ The backend only accepts requests from `http://localhost:5173` and the deployed 
 - There is no password reset, email verification, or rate limiting on the login route.
 - Navigation uses in-app state, so the browser back button and direct links to a list do not work.
 - There are no automated tests yet.
-
-**Ideas for the future**
-- Persist the drag-and-drop order using the `position` field.
-- Rename lists, and automatically create a default list for new users.
-- Routing with `react-router` (`/lists/:id`) so lists have their own URLs.
-- Progress indicator on todos with subtasks (for example "2/5 done").
-- Rate limiting on authentication routes and stronger password rules.
-- `httpOnly` cookie authentication.
-- Unit and integration tests for the API and components.
-- Dark mode.
-
 ---
-
-## License
-
-This project is for learning and personal use. Add a license of your choice if you plan to share or distribute it.
